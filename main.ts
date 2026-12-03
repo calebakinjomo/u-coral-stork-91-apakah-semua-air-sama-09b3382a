@@ -47,8 +47,13 @@
 //
 // Winner: #11 — 83 characters, 85 bytes UTF-8, no trailing newline
 // (keeps the byte tie-break as small as possible).
+// Reviser (2026-12-03 retry 3): re-judged once more against the criteria
+// in order; no challenger beat #11 strictly (shorter cuts lost the
+// zamzam-vs-tap framing and clarity; "tagihan" variants drifted into the
+// taken wallet angle), so the line is UNCHANGED. Code change in this
+// revision: UTF-8 byte-length guard + read-back verification after write.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const ENTRY =
@@ -67,8 +72,22 @@ if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
   throw new Error("entry must be a single line");
 }
 
+// Byte tie-break: playoff ties are broken by fewer bytes, so keep the
+// entry small in UTF-8 as well as short in characters.
+const bytes = Buffer.byteLength(ENTRY, "utf8");
+if (bytes > 140) {
+  throw new Error(`entry is ${bytes} UTF-8 bytes, must be at most 140`);
+}
+
 // /output/entry.txt in the sandbox; MAKEFUN_OUTPUT is a local-test override.
 const outPath =
   process.env.MAKEFUN_OUTPUT ?? "/output/entry.txt";
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, ENTRY, "utf8");
+
+// Read-back verification (reviser): the file on disk must be
+// byte-identical to ENTRY, so a silent write failure can never ship
+// a truncated or altered line to the scorer.
+if (readFileSync(outPath, "utf8") !== ENTRY) {
+  throw new Error("read-back mismatch: entry.txt differs from ENTRY");
+}
